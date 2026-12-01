@@ -1,4 +1,4 @@
-const CACHE_NAME = 'blackwood-cfs-2026-11-25-back-navigation-rc16';
+const CACHE_NAME = 'blackwood-cfs-2026-12-01-operational-navigation-rc17';
 const OFFLINE_CACHE_NAME = 'blackwood-cfs-offline-content-v1';
 const STATUS_CACHE_NAME = 'blackwood-cfs-offline-status-v1';
 const CACHE_PREFIX = 'blackwood-cfs-';

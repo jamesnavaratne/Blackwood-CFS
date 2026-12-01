@@ -1179,6 +1179,7 @@ function setMapPage(index, restore=false) {
   mapEls.pagePrev.disabled = activeMapPage === 0;
   mapEls.pageNext.disabled = activeMapPage === pages.length - 1;
   if (!restore) {
+    pendingMapViewport = null;
     mapEls.stage.scrollLeft = 0;
     mapEls.stage.scrollTop = 0;
     setMapZoom(1, false);
@@ -1189,6 +1190,8 @@ let mapZoom = 1;
 let activeMapIndex = null;
 const workspaceKey = 'blackwoodDirectionsWorkspace.v1';
 let workspaceSaveTimer = 0;
+let pendingMapViewport = null;
+let pendingDirectoryScroll = null;
 function readWorkspaceState(){
   try {
     const value = JSON.parse(sessionStorage.getItem(workspaceKey) || 'null');
@@ -1200,13 +1203,13 @@ function readWorkspaceState(){
 function persistDirectionsWorkspace(){
   window.clearTimeout(workspaceSaveTimer);
   workspaceSaveTimer = 0;
-  if(!selected) return;
   const streetCard = els.modal.querySelector('.card');
   const mapListCard = mapEls.listModal.querySelector('.card');
   const maxScrollX = Math.max(0, mapEls.stage.scrollWidth - mapEls.stage.clientWidth);
   const maxScrollY = Math.max(0, mapEls.stage.scrollHeight - mapEls.stage.clientHeight);
+  const pending = pendingMapViewport;
   const state = {
-    entryId: selected.id,
+    entryId: selected ? selected.id : null,
     streetOpen: els.modal.classList.contains('open'),
     streetScrollTop: streetCard ? streetCard.scrollTop : 0,
     mapListOpen: mapEls.listModal.classList.contains('open'),
@@ -1215,13 +1218,13 @@ function persistDirectionsWorkspace(){
     mapLaunchContext,
     mapIndex: Number.isInteger(activeMapIndex) ? activeMapIndex : null,
     mapPage: activeMapPage,
-    mapZoom,
-    mapScrollLeft: mapEls.stage.scrollLeft,
-    mapScrollTop: mapEls.stage.scrollTop,
-    mapScrollXRatio: maxScrollX > 0 ? mapEls.stage.scrollLeft / maxScrollX : 0,
-    mapScrollYRatio: maxScrollY > 0 ? mapEls.stage.scrollTop / maxScrollY : 0,
+    mapZoom: pending ? pending.mapZoom : mapZoom,
+    mapScrollLeft: pending ? pending.mapScrollLeft : mapEls.stage.scrollLeft,
+    mapScrollTop: pending ? pending.mapScrollTop : mapEls.stage.scrollTop,
+    mapScrollXRatio: pending ? pending.mapScrollXRatio : (maxScrollX > 0 ? mapEls.stage.scrollLeft / maxScrollX : 0),
+    mapScrollYRatio: pending ? pending.mapScrollYRatio : (maxScrollY > 0 ? mapEls.stage.scrollTop / maxScrollY : 0),
     search: els.search.value,
-    directoryScrollY: Math.max(0, window.scrollY || 0),
+    directoryScrollY: pendingDirectoryScroll ?? Math.max(0, window.scrollY || 0),
     savedAt: Date.now()
   };
   try { sessionStorage.setItem(workspaceKey, JSON.stringify(state)); } catch(error) {}
@@ -1232,9 +1235,12 @@ function queueWorkspacePersist(){
 }
 function restoreMapViewport(state){
   if(!state) return;
+  pendingMapViewport = state;
   const apply = () => {
+    if (pendingMapViewport !== state) return;
     setMapZoom(Number.isFinite(Number(state.mapZoom)) ? Number(state.mapZoom) : 1, false);
     requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (pendingMapViewport !== state) return;
       const maxScrollX = Math.max(0, mapEls.stage.scrollWidth - mapEls.stage.clientWidth);
       const maxScrollY = Math.max(0, mapEls.stage.scrollHeight - mapEls.stage.clientHeight);
       const ratioX = Number(state.mapScrollXRatio);
@@ -1245,6 +1251,7 @@ function restoreMapViewport(state){
       mapEls.stage.scrollTop = Number.isFinite(ratioY) && maxScrollY > 0
         ? Math.max(0, Math.min(maxScrollY, ratioY * maxScrollY))
         : Math.max(0, Number(state.mapScrollTop) || 0);
+      pendingMapViewport = null;
       queueWorkspacePersist();
     }));
   };
@@ -1255,7 +1262,7 @@ function restoreMapViewport(state){
     apply();
   };
   mapEls.image.addEventListener('load', applyOnce, { once:true });
-  if(mapEls.image.complete) requestAnimationFrame(applyOnce);
+  if(mapEls.image.complete && mapEls.image.naturalWidth > 0) requestAnimationFrame(applyOnce);
 }
 function restoreDirectionsWorkspace(entryId){
   const state = readWorkspaceState();
@@ -1270,32 +1277,34 @@ function restoreDirectionsWorkspace(entryId){
   }
 
   const entry = DIRECTIONS.find(item => item.id === entryId);
-  if(!entry) return;
-  selected = entry;
-  const restoreStreetModal = matchingState.streetOpen === true;
+  if(entryId && !entry) return;
+  selected = entry || null;
+  const restoreStreetModal = !!entry && matchingState.streetOpen === true;
   const restoreMapWorkspace = matchingState.mapListOpen === true || matchingState.mapViewerOpen === true;
   if(restoreStreetModal) openEntry(entryId);
 
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      window.scrollTo({ top: Math.max(0, Number(matchingState.directoryScrollY) || 0), behavior:'auto' });
-    });
-    if(restoreStreetModal) {
-      const streetCard = els.modal.querySelector('.card');
-      if(streetCard) streetCard.scrollTop = Math.max(0, Number(matchingState.streetScrollTop) || 0);
-    }
-    if(restoreMapWorkspace) {
-      const context = restoreStreetModal && matchingState.mapLaunchContext === 'street' ? 'street' : 'global';
-      openMapList(context);
-      const mapListCard = mapEls.listModal.querySelector('.card');
-      if(mapListCard) mapListCard.scrollTop = Math.max(0, Number(matchingState.mapListScrollTop) || 0);
-      const mapIndex = Number(matchingState.mapIndex);
-      if(matchingState.mapViewerOpen && Number.isInteger(mapIndex) && UBD_MAPS[mapIndex]) {
-        openMap(mapIndex, matchingState);
-      }
-    }
+  // Restore the layers synchronously before any subsequent tab switch.
+  pendingDirectoryScroll = Math.max(0, Number(matchingState.directoryScrollY) || 0);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    window.scrollTo({ top: pendingDirectoryScroll ?? 0, behavior:'auto' });
+    pendingDirectoryScroll = null;
     queueWorkspacePersist();
-  });
+  }));
+  if(restoreStreetModal) {
+    const streetCard = els.modal.querySelector('.card');
+    if(streetCard) streetCard.scrollTop = Math.max(0, Number(matchingState.streetScrollTop) || 0);
+  }
+  if(restoreMapWorkspace) {
+    const context = restoreStreetModal && matchingState.mapLaunchContext === 'street' ? 'street' : 'global';
+    openMapList(context);
+    const mapListCard = mapEls.listModal.querySelector('.card');
+    if(mapListCard) mapListCard.scrollTop = Math.max(0, Number(matchingState.mapListScrollTop) || 0);
+    const mapIndex = matchingState.mapIndex;
+    if(matchingState.mapViewerOpen && Number.isInteger(mapIndex) && UBD_MAPS[mapIndex]) {
+      openMap(mapIndex, matchingState);
+    }
+  }
+  queueWorkspacePersist();
 }
 function renderMapList(){
   if(!UBD_MAPS.length){ mapEls.list.innerHTML = '<div class="empty">No maps are configured.</div>'; return; }
@@ -1341,6 +1350,7 @@ function closeMapList(){
   queueWorkspacePersist();
 }
 function setMapZoom(nextZoom, keepCentre=true, anchorX=null, anchorY=null){
+  if (keepCentre) pendingMapViewport = null;
   const oldWidth = mapEls.image.scrollWidth || mapEls.image.getBoundingClientRect().width || 1;
   const oldHeight = mapEls.image.scrollHeight || mapEls.image.getBoundingClientRect().height || 1;
   const rect = mapEls.stage.getBoundingClientRect();
@@ -1365,6 +1375,7 @@ function setMapZoom(nextZoom, keepCentre=true, anchorX=null, anchorY=null){
 }
 function openMap(index, restoreState=null){
   const map = UBD_MAPS[index]; if(!map) return;
+  pendingMapViewport = null;
   activeMapIndex = index;
   mapEls.viewerTitle.textContent = map.title;
   mapEls.image.alt = mapEls.viewerTitle.textContent;
@@ -1377,6 +1388,7 @@ function openMap(index, restoreState=null){
   queueWorkspacePersist();
 }
 function closeMapViewer(){
+  pendingMapViewport = null;
   mapEls.viewerModal.classList.remove('open'); mapEls.viewerModal.setAttribute('aria-hidden','true');
   mapEls.image.removeAttribute('src'); mapEls.image.alt = ''; activeMapPage = 0; setMapZoom(1, false);
   activeMapIndex = null;
@@ -1741,13 +1753,16 @@ document.addEventListener('keydown',e=>{ if(e.key!=='Escape') return; if(els.dir
 els.search.addEventListener('input', () => { render(); queueWorkspacePersist(); }); els.clear.onclick=()=>{ els.search.value=''; render(); els.search.focus(); queueWorkspacePersist(); };
 function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 if(els.primaryDirectionsLink) els.primaryDirectionsLink.addEventListener('click', event => event.preventDefault());
-[els.streetHydrantsBtn, els.primaryHydrantsLink].filter(Boolean).forEach(link => link.addEventListener('click', persistDirectionsWorkspace));
+document.querySelectorAll('.primary-bottom-nav a, #streetHydrantsBtn').forEach(link => link.addEventListener('click', persistDirectionsWorkspace, {capture:true}));
 window.addEventListener('pagehide', () => { persistDirectionsWorkspace(); stopDirectionSpeech(); });
 document.addEventListener('visibilitychange', () => { if(document.hidden) persistDirectionsWorkspace(); });
 updateDirectionSpeechButton();
 render();
-const restoreEntryId = new URLSearchParams(window.location.search).get('open');
-if(restoreEntryId && DIRECTIONS.some(entry => entry.id === restoreEntryId)) requestAnimationFrame(() => restoreDirectionsWorkspace(restoreEntryId));
+const requestedEntryId = new URLSearchParams(window.location.search).get('open');
+const savedDirections = readWorkspaceState();
+const restoreEntryId = requestedEntryId || savedDirections?.entryId || null;
+if (restoreEntryId && DIRECTIONS.some(entry => entry.id === restoreEntryId)) restoreDirectionsWorkspace(restoreEntryId);
+else if (!requestedEntryId && savedDirections && !savedDirections.entryId) restoreDirectionsWorkspace(null);
 </script>
 
 <script>

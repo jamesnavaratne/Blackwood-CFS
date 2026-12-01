@@ -1,51 +1,59 @@
-/* RC16: one same-document history guard, reused across nested operational layers.
+/* RC17: one same-document history entry per operational layer.
  * Existing close handlers remain responsible for cleanup and persistence.
  */
 (function () {
   'use strict';
-  function install(win, doc, getLayer) {
-    const marker = '__blackwoodBackRC16';
+  function install(win, doc, getLayers) {
+    const marker = '__blackwoodBackRC17';
     const page = win.location.pathname;
     const history = win.history;
-    const isGuard = () => history.state?.[marker] === page;
-    let armed = isGuard();
+    const level = () => {
+      const state = history.state?.[marker];
+      return state?.page === page && Number.isSafeInteger(state.depth) && state.depth > 0 ? state.depth : 0;
+    };
+    let armed = level();
     let handling = false;
     function sync() {
       if (handling) return;
-      armed = isGuard();
-      if (!armed && getLayer()) {
+      armed = level();
+      const depth = getLayers().length;
+      // Allocate a distinct stop for each layer as it opens, not on Back.
+      while (armed < depth) {
         try {
-          history.pushState({ ...(history.state || {}), [marker]: page }, '');
-          armed = true;
-        } catch (error) { /* Native browser navigation remains available. */ }
+          history.pushState({ ...(history.state || {}), [marker]: {page, depth: armed + 1} }, '');
+          armed++;
+        } catch (error) { break; }
       }
+      // Manual closes leave reusable stops. Back always closes exactly one
+      // visible layer; unused stops are skipped only at the root.
     }
     function onPop() {
-      const wasArmed = armed;
-      armed = isGuard();
-      if (armed || !wasArmed || handling) return;
-      const layer = getLayer();
-      if (!layer) {
-        // A layer was closed manually. Skip its unused guard, not a real page.
-        history.back();
+      const previous = armed;
+      armed = level();
+      if (handling || armed >= previous) return;
+      const layers = getLayers();
+      if (!layers.length) {
+        // No visible layer: skip leftover manual-close stops and the base.
+        history.go(-(armed + 1));
         return;
       }
       handling = true;
-      try { layer(); } finally { handling = false; }
+      try { layers[0](); } finally { handling = false; }
+      // Normal sequential Back already has the next stop in history.
+      // Only reconcile exceptional jumps or asynchronous changes.
       sync();
     }
     win.addEventListener('popstate', onPop);
     win.addEventListener('pageshow', sync);
-    // Observe only the operational layer nodes, not every rendered inventory item.
     const watched = new WeakSet();
     const observer = new win.MutationObserver(sync);
     function watch() {
-      sync();
       doc.querySelectorAll('[data-cfs-back-layer]').forEach(node => {
         if (watched.has(node)) return;
         watched.add(node);
         observer.observe(node, { attributes: true, attributeFilter: ['class', 'hidden', 'aria-expanded'] });
       });
+      sync();
     }
     const children = new win.MutationObserver(watch);
     children.observe(doc.body, { childList: true });
@@ -55,16 +63,18 @@
     watch();
     return { sync };
   }
-  function selectLayer(doc, entries) {
+  function selectLayers(doc, entries) {
+    const layers = [];
     for (const [selector, close] of entries) {
       const node = doc.querySelector(selector);
       if (!node || node.classList.contains('v2-app-hidden-for-home')) continue;
       const control = node.querySelector(close) || doc.querySelector(close);
-      if (control && !control.disabled) return () => control.click();
+      if (control && !control.disabled) layers.push(() => control.click());
     }
-    return null;
+    return layers;
   }
-  if (typeof module !== 'undefined' && module.exports) { module.exports = { install, selectLayer }; return; }
+  function selectLayer(doc, entries) { return selectLayers(doc, entries)[0] || null; }
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { install, selectLayer, selectLayers }; return; }
   const doc = document;
   const page = doc.body.dataset.cfsBackPage;
   const entries = {
@@ -87,16 +97,15 @@
     hydrants: [['#streetPicker.open', '#streetPickerButton']]
   }[page];
   if (!entries) return;
-  const getLayer = () => {
+  const getLayers = () => {
     // Dynamic global search/home nodes are marked when discovered.
     if (page === 'inventory') doc.querySelectorAll('.v2-global-search-modal,.v2-appliance-home').forEach(n => { n.dataset.cfsBackLayer = ''; });
-    const layer = selectLayer(doc, entries);
-    if (layer) return layer;
+    const layers = selectLayers(doc, entries);
     if (page === 'inventory' && !doc.querySelector('.v2-appliance-home.open')) {
       const home = doc.getElementById('systemHomeHeaderBtn');
-      if (home) return () => home.click();
+      if (home) layers.push(() => home.click());
     }
-    return null;
+    return layers;
   };
-  install(window, doc, getLayer);
+  install(window, doc, getLayers);
 })();

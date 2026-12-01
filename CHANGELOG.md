@@ -1,3 +1,6 @@
+## v2.9.4.43 — Operational Navigation RC17 (1 December 2026)
+- Depth-aware Back navigation, independent Directions workspace restoration and canonical ribbon links. See OPERATIONAL_NAVIGATION_RC17_CHANGELOG.md for changes and device testing limits.
+
 ## v2.9.4.42 — Back Navigation RC16 (25 November 2026)
 - Adds shared Back handling for operational overlays; preserves RC14/15 photo loading and offline content. See BACK_NAVIGATION_RC16_CHANGELOG.md for scope and validation limits.
 

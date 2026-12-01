@@ -830,17 +830,6 @@ html,body{font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans
         els.officialLink.href = officialViewerUrl();
       }
 
-      function updateDirectionsLink() {
-        let directionsEntryId = '';
-        try {
-          const savedDirections = JSON.parse(sessionStorage.getItem('blackwoodDirectionsWorkspace.v1') || 'null');
-          if (savedDirections && typeof savedDirections.entryId === 'string') directionsEntryId = savedDirections.entryId;
-        } catch (error) {}
-        if (!directionsEntryId && selectedKey && selectedKey !== 'station') directionsEntryId = selectedKey;
-        const suffix = directionsEntryId ? `?open=${encodeURIComponent(directionsEntryId)}` : '';
-        els.directionsNavLink.href = `../directions/index.html${suffix}`;
-      }
-
       function setPickerOpen(open) {
         els.picker.classList.toggle('open', open);
         els.pickerButton.setAttribute('aria-expanded', String(open));
@@ -890,7 +879,6 @@ html,body{font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans
         renderStreetMenu();
         if (moveMap) map.setView([location.lat, location.lon], 18, { animate: false });
         updateOfficialLink();
-        updateDirectionsLink();
         if (location.fallback && selectedKey !== 'station') {
           showToast('Hydrant location unresolved — centred on Blackwood CFS.');
         }
