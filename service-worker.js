@@ -1,4 +1,4 @@
-const CACHE_NAME = 'blackwood-cfs-2026-12-21-reference-default-blue-rc22';
+const CACHE_NAME = 'blackwood-cfs-2026-12-21-reference-card-colours-rc24';
 const OFFLINE_CACHE_NAME = 'blackwood-cfs-offline-content-v1';
 const STATUS_CACHE_NAME = 'blackwood-cfs-offline-status-v1';
 const CACHE_PREFIX = 'blackwood-cfs-';
@@ -18,7 +18,7 @@ const APP_SHELL = [
   './shared/release.js',
   './shared/back-navigation.js',
   './reference/index.html',
-  './reference/index.html?embed=1&rev=rc22',
+  './reference/index.html?embed=1&rev=rc24',
   './shared/home-final.css',
   './shared/home-final.js',
   './shared/home-icons.js',

@@ -323,7 +323,7 @@ def offline_asset_urls(repo_root: Path):
         rel = "./" + path.relative_to(repo_root).as_posix()
         rels.append(rel)
     if (repo_root / "reference" / "index.html").is_file():
-        rels.append("./reference/index.html?embed=1&rev=rc22")
+        rels.append("./reference/index.html?embed=1&rev=rc24")
     return list(dict.fromkeys(fixed + rels))
 
 
