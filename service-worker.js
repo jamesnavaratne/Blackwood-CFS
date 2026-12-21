@@ -1,4 +1,4 @@
-const CACHE_NAME = 'blackwood-cfs-2026-12-21-reference-theme-rc21';
+const CACHE_NAME = 'blackwood-cfs-2026-12-21-reference-default-blue-rc22';
 const OFFLINE_CACHE_NAME = 'blackwood-cfs-offline-content-v1';
 const STATUS_CACHE_NAME = 'blackwood-cfs-offline-status-v1';
 const CACHE_PREFIX = 'blackwood-cfs-';
@@ -18,7 +18,7 @@ const APP_SHELL = [
   './shared/release.js',
   './shared/back-navigation.js',
   './reference/index.html',
-  './reference/index.html?embed=1',
+  './reference/index.html?embed=1&rev=rc22',
   './shared/home-final.css',
   './shared/home-final.js',
   './shared/home-icons.js',
@@ -31,7 +31,7 @@ const APP_SHELL = [
 const OFFLINE_STATUS_URL = new URL('./__offline_status__', self.registration.scope).href;
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL.map(url => new Request(new URL(url,self.registration.scope),{cache:"reload"})))));
   // Deliberately do not skip waiting here. An existing installation should show
   // the in-app update prompt and let the volunteer choose when to refresh.
 });
