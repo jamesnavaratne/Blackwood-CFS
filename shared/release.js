@@ -1,2 +1,2 @@
 /* Visible app release; update on every release. */
-window.BLACKWOOD_APP_RELEASE = "v2.9.4.44 — Admin Photo Upload RC18";
+window.BLACKWOOD_APP_RELEASE = "v2.9.4.45 — Learner Guide Links RC19";

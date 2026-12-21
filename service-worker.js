@@ -1,4 +1,4 @@
-const CACHE_NAME = 'blackwood-cfs-2026-12-02-admin-photo-upload-rc18';
+const CACHE_NAME = 'blackwood-cfs-2026-12-21-learner-guides-rc19';
 const OFFLINE_CACHE_NAME = 'blackwood-cfs-offline-content-v1';
 const STATUS_CACHE_NAME = 'blackwood-cfs-offline-status-v1';
 const CACHE_PREFIX = 'blackwood-cfs-';
