@@ -20,6 +20,10 @@ function render(){
  const shown=cards.filter(c=>(filter==='All'||filter==='Favourites'&&fav.includes(c.id)||filter===c.group)&&[c.id,c.title,c.category,c.group,c.text].join(' ').toLowerCase().includes(q));
  $('groups').innerHTML=names.map(k=>{let set=shown.filter(c=>c.group===k);return set.length?'<h2>'+escape(k)+'<span class="count">'+set.length+'</span></h2><div class="grid">'+set.map(c=>'<button class="tile" style="--card-colour:'+c.color+'" data-id="'+c.id+'"><span>'+c.id+'</span><span class="title">'+escape(c.title)+(fav.includes(c.id)?' ★':'')+'</span><span class="arrow">›</span></button>').join('')+'</div>':''}).join('')||'<div class="empty">No matching cards.</div>';
 }
+function notifyHostCardState(){
+ if(!embedded || window.parent===window)return;
+ try{window.parent.BlackwoodReferenceHost?.cardState(window,Boolean(current))}catch{}
+}
 function openCard(id,push=true){
  let c=cards.find(x=>x.id===id);if(!c)return;
  if(!current)lastFocus=document.activeElement;current=c;
@@ -29,8 +33,9 @@ function openCard(id,push=true){
  $('zoom').textContent='＋';$('zoom').setAttribute('aria-pressed','false');
  $('overlay').classList.add('open');document.body.style.overflow='hidden';document.querySelector('.modal').scrollTop=0;$('close').focus();
  if(push&&!embedded)history.pushState({card:id},'','#card-'+id);
+ notifyHostCardState();
 }
-function hide(){current=null;$('overlay').classList.remove('open');document.body.style.overflow='';lastFocus?.focus()}
+function hide(){current=null;$('overlay').classList.remove('open');document.body.style.overflow='';lastFocus?.focus();notifyHostCardState()}
 function close(){if(!embedded&&history.state?.card)history.back();else hide()}
 window.BlackwoodReference=Object.freeze({
  version:'0.40',

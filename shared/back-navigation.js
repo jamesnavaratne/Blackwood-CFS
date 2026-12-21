@@ -86,7 +86,9 @@
       ['#learnerGuideModal.open', '#learnerGuideCloseBtn'],
       ['#itemModal.open', '#modalClose'],
       ['#drawer.open #optionsPanel:not([hidden])', '#optionsToggleBtn'],
-      ['#drawer.open', '#closeDrawerBtn']
+      ['#drawer.open', '#closeDrawerBtn'],
+      ['#referenceView.open #referenceCardLayer.open', '#referenceCardCloseBtn'],
+      ['#referenceView.open', '#referenceCloseBtn']
     ],
     directions: [
       ['#directionIssueModal.open', '#directionIssueClose'],

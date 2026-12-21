@@ -1,4 +1,4 @@
-const CACHE_NAME = 'blackwood-cfs-2026-12-21-learner-guides-rc19';
+const CACHE_NAME = 'blackwood-cfs-2026-12-21-reference-rc20';
 const OFFLINE_CACHE_NAME = 'blackwood-cfs-offline-content-v1';
 const STATUS_CACHE_NAME = 'blackwood-cfs-offline-status-v1';
 const CACHE_PREFIX = 'blackwood-cfs-';
@@ -17,6 +17,8 @@ const APP_SHELL = [
   './shared/ribbon.css',
   './shared/release.js',
   './shared/back-navigation.js',
+  './reference/index.html',
+  './reference/index.html?embed=1',
   './shared/home-final.css',
   './shared/home-final.js',
   './shared/home-icons.js',

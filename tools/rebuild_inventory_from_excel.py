@@ -261,6 +261,7 @@ def operational_asset_files(repo_root: Path):
         repo_root / "manifest.json",
         repo_root / "icon.png",
         repo_root / "directions" / "index.html",
+        repo_root / "reference" / "index.html",
         repo_root / "maps" / "maps-data.js",
         repo_root / "maps" / "index.html",
         repo_root / "shared" / "ribbon.css",
@@ -321,6 +322,8 @@ def offline_asset_urls(repo_root: Path):
     for path in operational_asset_files(repo_root):
         rel = "./" + path.relative_to(repo_root).as_posix()
         rels.append(rel)
+    if (repo_root / "reference" / "index.html").is_file():
+        rels.append("./reference/index.html?embed=1")
     return list(dict.fromkeys(fixed + rels))
 
 
